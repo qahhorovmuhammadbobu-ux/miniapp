@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Links Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #0f172a;
+      --border: rgba(56, 189, 248, 0.25);
+      --neon: #38bdf8;
+      --neon-purple: #a855f7;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, system-ui, sans-serif; }
+    body {
+      background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.16), transparent 45%),
+                  radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 45%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--neon);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .search-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    input {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 12px;
+      border-radius: 12px;
+      outline: none;
+      font-size: 14px;
+    }
+    input:focus { border-color: var(--neon); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18); }
+    button {
+      background: linear-gradient(135deg, var(--neon), var(--neon-purple));
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 0 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 12px; align-items: center; }
+    .avatar {
+      width: 54px; height: 54px; border-radius: 50%;
+      border: 2px solid var(--neon); object-fit: cover; background: #1e293b;
+    }
+    .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .repo {
+      padding: 10px 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .repo a { color: var(--neon); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .small-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">⚡ GitHub Links Mini App</div>
+    <div class="badge" id="userBadge">Telegram</div>
+  </div>
+
+  <div class="search-box">
+    <input id="queryInput" type="text" placeholder="Username yoki owner/repo (masalan: aiogram)" />
+    <button id="searchBtn">Qidirish</button>
+  </div>
+
+  <div class="card" id="profileCard" style="display:none;">
+    <div class="row">
+      <img id="avatar" class="avatar" alt="avatar" />
+      <div>
+        <div id="profileName" style="font-weight:700;font-size:16px;"></div>
+        <div id="profileBio" class="meta"></div>
+        <div id="profileStats" class="meta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:6px;">📦 Repozitoriylar</div>
+    <div id="reposList" class="meta">Qidiruv kiriting yoki misol uchun tugmani bosing.</div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const u = tg.initDataUnsafe?.user;
+      if (u?.first_name) document.getElementById("userBadge").textContent = `@${u.username || u.first_name}`;
+    }
+
+    const input = document.getElementById("queryInput");
+    const btn = document.getElementById("searchBtn");
+
+    async function loadGitHub(q) {
+      const query = q.trim();
+      if (!query) return;
+
+      const reposList = document.getElementById("reposList");
+      reposList.textContent = "Yuklanmoqda...";
+
+      if (query.includes("/")) {
+        const [owner, repo] = query.split("/", 2);
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
+        if (!res.ok) { reposList.textContent = "Repository topilmadi."; return; }
+        const r = await res.json();
+        renderRepos([r]);
+        return;
+      }
+
+      const uRes = await fetch(`https://api.github.com/users/${query}`);
+      const profileCard = document.getElementById("profileCard");
+      if (uRes.ok) {
+        const u = await uRes.json();
+        profileCard.style.display = "block";
+        document.getElementById("avatar").src = u.avatar_url;
+        document.getElementById("profileName").textContent = u.name || u.login;
+        document.getElementById("profileBio").textContent = u.bio || "Bio yo‘q";
+        document.getElementById("profileStats").textContent =
+          `👥 ${u.followers} followers · 📦 ${u.public_repos} repos`;
+      } else {
+        profileCard.style.display = "none";
+      }
+
+      const rRes = await fetch(`https://api.github.com/users/${query}/repos?sort=stars&per_page=10`);
+      if (!rRes.ok) { reposList.textContent = "Repolar topilmadi."; return; }
+      const repos = await rRes.json();
+      renderRepos(repos);
+    }
+
+    function renderRepos(repos) {
+      const el = document.getElementById("reposList");
+      if (!repos.length) { el.textContent = "Bo‘sh ro‘yxat."; return; }
+      el.innerHTML = repos.map(r => `
+        <div class="repo">
+          <div>
+            <a href="${r.html_url}" target="_blank">${r.full_name}</a>
+            <div class="meta">⭐ ${r.stargazers_count} · ${r.language || "Noma'lum"}</div>
+          </div>
+          <button class="small-btn" onclick="sendToBot('${r.full_name}')">Botga yuborish</button>
+        </div>
+      `).join("");
+    }
+
+    function sendToBot(fullName) {
+      const payload = JSON.stringify({ action: "save_repo", full_name: fullName });
+      if (tg) {
+        tg.sendData(payload);
+        tg.close();
+      } else {
+        alert("Telegram ichida yuboriladi: " + payload);
+      }
+    }
+
+    btn.addEventListener("click", () => loadGitHub(input.value));
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") loadGitHub(input.value); });
+
+    loadGitHub("aiogram");
+  </script>
+</body>
+</html>
